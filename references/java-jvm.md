@@ -11,6 +11,8 @@ Use this checklist when `pom.xml`, `build.gradle`, `build.gradle.kts`, or `.java
 
 Resolve `${property}` placeholders against `<properties>` and `<parent>` before reporting versions. If a dependency omits `<version>`, note that it is **managed by `<parent>` or BOM** (e.g., `managed by spring-boot-starter-parent 3.2.5`).
 
+> **Resolving Private / External Parent POMs & BOMs**: When `pom.xml` inherits from a company/external parent or imports a BOM whose properties are not defined in the repo, check the local Maven cache (`~/.m2/repository/<groupPath>/<artifactId>/<version>/*.pom`) if accessible, so critical transitive versions (Spring Boot, MyBatis-Plus, JDBC driver, Redisson, Shiro, Jackson, etc.) are pinned accurately rather than left unknown.
+
 - **Application Frameworks**:
   - `spring-boot-starter-parent` / `spring-boot-dependencies` / `spring-boot-starter-web` / `spring-boot-starter-webflux`
   - `spring-cloud-dependencies` / `spring-cloud-starter-*` (Gateway, OpenFeign, LoadBalancer, Stream)
@@ -51,4 +53,5 @@ Sample key Java/Kotlin packages to identify:
 - Global exception handler (`@RestControllerAdvice` / `@ControllerAdvice`)
 - MyBatis-Plus conventions (`BaseMapper`, `IService`, `ServiceImpl`, `MetaObjectHandler` auto-fill, `@TableLogic`, pagination interceptor)
 - Shared modules in multi-module setups (e.g., `*-common`, `*-api`, `*-framework`, `*-core`)
-- Code quality plugins (`spotless`, `checkstyle`, `pmd`, `jacoco` in `pom.xml`/`build.gradle`)
+- Code quality plugins (`spotless`, `checkstyle`, `pmd`, `jacoco` in `pom.xml`/`build.gradle`) and test skip defaults (`<maven.test.skip>true</maven.test.skip>`)
+- **Negative Inventory Checks**: Explicitly verify whether Swagger/Knife4j/SpringDoc, `@TableLogic`, `MetaObjectHandler`, `@RestControllerAdvice`, Maven Wrapper (`mvnw`), or Spring Cloud Gateway are actually present vs absent.

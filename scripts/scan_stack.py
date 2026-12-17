@@ -618,12 +618,14 @@ def scan_repository(root: Path) -> Dict[str, Any]:
             for p in root.iterdir()
             if p.name not in IGNORE_DIRS
         ),
+        "existingGuidelineFiles": [],
         "java": {
             "pomFiles": [],
             "gradleFiles": [],
             "versionCatalogs": [],
             "runtimeHints": {},
             "springConfigs": [],
+            "localMavenParentPoms": [],
         },
         "frontend": {
             "packageJsonFiles": [],
@@ -640,6 +642,7 @@ def scan_repository(root: Path) -> Dict[str, Any]:
             "dockerfiles": [],
             "composeFiles": [],
             "ciFiles": [],
+            "k8sFiles": [],
             "sqlOrMigrationFiles": [],
         },
         "customModuleCandidates": {
@@ -647,6 +650,16 @@ def scan_repository(root: Path) -> Dict[str, Any]:
             "frontendHooksOrUtils": [],
             "frontendApiOrStoreOrRouter": [],
             "backendCommonOrCore": [],
+        },
+        "negativeSignals": {
+            "hasFrontendPackageJson": False,
+            "hasMavenWrapper": False,
+            "hasGradleWrapper": False,
+            "hasDockerCompose": False,
+            "hasK8sManifests": False,
+            "hasSwaggerOrKnife4jOrSpringDoc": False,
+            "hasSpringCloudGateway": False,
+            "hasMetaObjectHandlerOrTableLogic": False,
         },
     }
 
@@ -665,9 +678,33 @@ def scan_repository(root: Path) -> Dict[str, Any]:
         name = f.name
         lower_name = name.lower()
 
+        # Existing guidelines / docs
+        if name in ("AGENTS.md", "CLAUDE.md", "GEMINI.md", ".cursorrules", "README.md", "技术栈.md"):
+            result["existingGuidelineFiles"].append(rel)
+
         # Java / JVM
         if name == "pom.xml":
-            result["java"]["pomFiles"].append(parse_pom(f, root, root_pom_props))
+            parsed_pom = parse_pom(f, root, root_pom_props)
+            result["java"]["pomFiles"].append(parsed_pom)
+            parent = parsed_pom.get("parent")
+            if isinstance(parent, dict) and parent.get("groupId") and parent.get("artifactId") and parent.get("version"):
+                m2_pom = (
+                    Path.home()
+                    / ".m2"
+                    / "repository"
+                    / Path(*parent["groupId"].split("."))
+                    / parent["artifactId"]
+                    / parent["version"]
+                    / f"{parent['artifactId']}-{parent['version']}.pom"
+                )
+                if m2_pom.exists():
+                    m2_str = str(m2_pom)
+                    if m2_str not in result["java"]["localMavenParentPoms"]:
+                        result["java"]["localMavenParentPoms"].append(m2_str)
+        elif name in ("mvnw", "mvnw.cmd"):
+            result["negativeSignals"]["hasMavenWrapper"] = True
+        elif name in ("gradlew", "gradlew.bat"):
+            result["negativeSignals"]["hasGradleWrapper"] = True
         elif name in ("build.gradle", "build.gradle.kts"):
             result["java"]["gradleFiles"].append(parse_gradle(f, root))
         elif name == "libs.versions.toml":
@@ -733,9 +770,13 @@ def scan_repository(root: Path) -> Dict[str, Any]:
             result["infrastructure"]["dockerfiles"].append(parse_docker_file(f, root))
         elif re.match(r"^(docker-)?compose.*\.ya?ml$", lower_name):
             result["infrastructure"]["composeFiles"].append(parse_compose_file(f, root))
+            result["negativeSignals"]["hasDockerCompose"] = True
         elif ".github/workflows/" in rel or name in (".gitlab-ci.yml", "Jenkinsfile"):
             result["infrastructure"]["ciFiles"].append(rel)
-        elif re.search(r"(db/migration|liquibase|prisma/schema\.prisma|drizzle)", rel, re.IGNORECASE):
+        elif ("/k8s/" in f"/{rel.lower()}" or name == "Chart.yaml") and len(result["infrastructure"]["k8sFiles"]) < 40:
+            result["infrastructure"]["k8sFiles"].append(rel)
+            result["negativeSignals"]["hasK8sManifests"] = True
+        elif re.search(r"(db/migration|liquibase|prisma/schema\.prisma|drizzle|doc/sql)", rel, re.IGNORECASE):
             if len(result["infrastructure"]["sqlOrMigrationFiles"]) < 40:
                 result["infrastructure"]["sqlOrMigrationFiles"].append(rel)
 
@@ -767,6 +808,19 @@ def scan_repository(root: Path) -> Dict[str, Any]:
                 )
             ) and len(result["customModuleCandidates"]["backendCommonOrCore"]) < 80:
                 result["customModuleCandidates"]["backendCommonOrCore"].append(rel)
+            if not result["negativeSignals"]["hasMetaObjectHandlerOrTableLogic"]:
+                jtxt = read_text_safe(f, max_bytes=200_000)
+                if jtxt and ("@TableLogic" in jtxt or "MetaObjectHandler" in jtxt):
+                    result["negativeSignals"]["hasMetaObjectHandlerOrTableLogic"] = True
+
+    result["negativeSignals"]["hasFrontendPackageJson"] = bool(result["frontend"]["packageJsonFiles"])
+    for pom in result["java"]["pomFiles"]:
+        for dep in pom.get("dependencies", []) + pom.get("dependencyManagement", []):
+            aid = (dep.get("artifactId") or "").lower()
+            if any(k in aid for k in ("knife4j", "springdoc", "springfox", "swagger")):
+                result["negativeSignals"]["hasSwaggerOrKnife4jOrSpringDoc"] = True
+            if "spring-cloud-starter-gateway" in aid:
+                result["negativeSignals"]["hasSpringCloudGateway"] = True
 
     return result
 

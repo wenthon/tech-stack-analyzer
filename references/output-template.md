@@ -2,6 +2,8 @@
 
 Write `<project_root>/技术栈.md` using the structure below. Omit sections that do not apply to the repository (e.g., omit the Java section in a pure frontend project), and expand per sub-module in multi-module or monorepo projects. Never leave placeholder text.
 
+> When `AGENTS.md` is generated alongside `技术栈.md`, keep `技术栈.md` as the authoritative **version & infrastructure baseline** and avoid duplicating long business/workflow redlines already enforced in `AGENTS.md` (reference `AGENTS.md` in Section 6).
+
 ```markdown
 # 项目技术栈与开发规范清单
 
@@ -79,21 +81,21 @@ Write `<project_root>/技术栈.md` using the structure below. Omit sections tha
 ## 5. 基础设施与环境依赖（如适用）
 
 - **容器与编排**：`Dockerfile` 基础镜像、`docker-compose*.yml` 中声明的中间件服务与镜像版本
-- **CI/CD 与网关代理**：GitHub Actions / GitLab CI / Nginx 配置等
+- **CI/CD 与网关代理**：GitHub Actions / GitLab CI / Jenkinsfile / K8s 清单 / Nginx 配置等
 
-## 6. 后续开发技术规范要求
+## 6. 技术规范与风险清单
 
-> 以下规范直接依据当前项目技术栈与已有封装推导，后续新增代码与重构必须严格遵守：
+> 架构分层、日常开发红线与提交前工作流见根目录 [AGENTS.md](./AGENTS.md)；本节重点聚焦**版本兼容边界、依赖治理与未锁定基线风险**：
 
 1. **版本锁定与依赖引入规范**
-   - 严禁擅自升级核心运行时、主框架及 UI 库大版本；新增依赖必须兼容当前已锁定版本（明确列出关键版本边界，如 JDK / Spring Boot / Node / Vue / TS / Element Plus）。
+   - 严禁擅自升级核心运行时、主框架及 UI 库大版本；新增依赖必须兼容当前已锁定版本（明确列出关键版本边界，如 JDK / Spring Boot / `javax.*` vs `jakarta.*` / MyBatis-Plus / Node / Vue / TS / Element Plus）。
    - 优先使用仓库既有依赖能力（如已有 `dayjs`/`hutool`/`lodash-es`），避免引入功能重叠的同类库。
-2. **架构与编码范式规范**
-   - 根据实际代码特征列出明确约束（例如：Vue 3 `<script setup lang="ts">` + Composition API + Pinia；或 Spring Boot 3 `jakarta.*` 命名空间 + MyBatis-Plus `LambdaQueryWrapper` 规范；或 uni-app 多端条件编译规范）。
-3. **公共能力与封装组件复用规范**
-   - 明确要求后续开发优先复用第 3.6 / 4.6 节列出的既有请求封装、统一返回体、异常处理、通用表格/弹窗组件及自定义 Hooks，禁止重复造轮子或绕过统一请求拦截器。
-4. **代码质量与提交流程规范**
-   - 列出开发完成前必须通过的校验命令（如 `pnpm lint`、`pnpm typecheck`、`mvn test` 等）及 ESLint / Prettier / TS strict 约束。
+2. **否定清单 / 未采用常见组件（防 AI 脑补）**
+   - 明确列出经过扫描确认**不存在/未启用**的常见组件或机制（例如：无前端工程、无 Swagger/Knife4j、无 `@TableLogic` / `MetaObjectHandler`、无 Maven Wrapper、非 Spring Cloud Gateway 等），禁止 AI 按默认习惯自行引入。
+3. **公共能力与封装组件复用指针**
+   - 列出第 3.6 / 4.6 节沉淀的公共包装类、请求拦截器、统一返回体、分布式锁/缓存封装与自研组件复用原则，避免重复造轮子（详细调用索引见 `AGENTS.md`）。
+4. **代码质量与构建校验基线**
+   - 列出开发完成前必须通过的校验命令（如 `pnpm lint`、`pnpm typecheck`、`mvn ...` 及默认跳过测试的显式开关参数）。
 5. **待确认 / 未显式锁定项**
-   - 明确列出仓库中仅见客户端/驱动、未在代码或 Compose 中固定服务端版本号的外部依赖（如生产数据库 MySQL 版本、Redis 服务端版本、MQ 服务端版本等），提醒团队补充基线。
+   - 明确列出仓库中仅见客户端/驱动、未在代码或 Compose 中固定服务端版本号的外部依赖（如生产数据库 MySQL 版本与驱动兼容性、Redis 服务端版本、MQ 服务端版本等），提醒团队补充基线。
 ```
